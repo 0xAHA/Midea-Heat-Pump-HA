@@ -1,8 +1,10 @@
 # Release Notes
 
-## Version 0.3.0b1 (pre-release) - Serial / ESPHome Serial Proxy Support
+## Version 0.3.0 - Serial / ESPHome Serial Proxy Support
 
-> **Pre-release**: pending live testing on a Home Assistant Connect AUX-2 (ESPHome serial proxy). Existing TCP (EW11-A) setups are unaffected. Please report any issues.
+> Upgrading from 0.2.5? This release also includes everything listed under 0.2.6 below.
+>
+> Serial connections have had limited testing on real hardware so far. Please report any issues. Existing network (TCP) setups keep working as before.
 
 ### ✨ New Features
 
@@ -19,6 +21,12 @@ Alongside the existing network (TCP) connection, you can now pick **Serial** whe
 
 Serial connections use Home Assistant's `modbus-connection` library (tmodbus backend). The TCP path still uses pymodbus and is unchanged.
 
+### 🐛 Fixes
+
+- **Fahrenheit systems**: water heater temperatures are now converted properly. Previously a 55°C tank was shown as 55°F instead of 131°F. Target temperature, limits and the extra temperature attributes are converted too, and the target moves in 2°F steps (about 1°C)
+- **Deprecation warnings**: moved to Home Assistant's `native_*` water heater properties, clearing the warnings logged since 2026.12 (#33). Older Home Assistant versions still work
+- Target temperatures are rounded to the nearest value the heat pump accepts instead of always down
+
 ### 🔧 Improvements
 
 - `iot_class` corrected to `local_polling`
@@ -28,6 +36,7 @@ Serial connections use Home Assistant's `modbus-connection` library (tmodbus bac
 
 - New dependency: `modbus-connection[tmodbus]>=4.12.1`, which Home Assistant installs automatically
 - Existing entities and unique IDs are unchanged
+- **If Home Assistant is set to °F**, check any automations that use the water heater: temperatures sent to it and read from it are now real °F (use 140, not 60). Mode limits and the default target in the integration's settings stay in °C. If you set a custom scale or offset to get °F readings, change it back to °C
 
 ## Version 0.2.6 (pre-release) - Manual E-Heater Assist Switch
 
