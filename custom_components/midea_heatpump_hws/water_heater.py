@@ -128,23 +128,41 @@ class MideaWaterHeater(CoordinatorEntity, WaterHeaterEntity, RestoreEntity):
         return 1.0  # Whole numbers only
     
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement."""
         return self.hass.config.units.temperature_unit
     
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return current temperature."""
         if self.coordinator.data:
             return self.coordinator.data.get("current_temp")
         return None
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         """Return the temperature we try to reach."""
         if self.coordinator.data:
             return self.coordinator.data.get("target_temp", self._target_temperature)
         return self._target_temperature
+
+    # Home Assistant releases without the native_* water heater API only read the
+    # names below. Newer releases use the native_* properties above and ignore
+    # these, without logging a deprecation warning, as both are provided.
+    @property
+    def temperature_unit(self):
+        """Return the unit of measurement (older Home Assistant releases)."""
+        return self.native_temperature_unit
+
+    @property
+    def current_temperature(self):
+        """Return current temperature (older Home Assistant releases)."""
+        return self.native_current_temperature
+
+    @property
+    def target_temperature(self):
+        """Return the target temperature (older Home Assistant releases)."""
+        return self.native_target_temperature
 
     @property
     def current_operation(self):
@@ -214,7 +232,7 @@ class MideaWaterHeater(CoordinatorEntity, WaterHeaterEntity, RestoreEntity):
             for sensor_name in sensor_names:
                 if sensor_name in self.coordinator.data:
                     # Add temperature unit to the attribute name for clarity
-                    attr_name = f"{sensor_name}_{self.temperature_unit}"
+                    attr_name = f"{sensor_name}_{self.native_temperature_unit}"
                     attributes[attr_name] = self.coordinator.data[sensor_name]
                     
         return attributes
@@ -251,7 +269,7 @@ class MideaWaterHeater(CoordinatorEntity, WaterHeaterEntity, RestoreEntity):
         # Check if target temperature needs adjustment for new mode
         if operation_mode in self._mode_limits:
             mode_limits = self._mode_limits[operation_mode]
-            current_target = self.target_temperature
+            current_target = self.native_target_temperature
             
             if current_target and (current_target < mode_limits["min"] or current_target > mode_limits["max"]):
                 # Adjust target to be within new mode's limits
