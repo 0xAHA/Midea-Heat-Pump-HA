@@ -10,11 +10,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_TEMPERATURE,
     CONF_NAME,
+    UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import (
     connection_id,
@@ -125,12 +127,25 @@ class MideaWaterHeater(CoordinatorEntity, WaterHeaterEntity, RestoreEntity):
     @property
     def target_temperature_step(self):
         """Return the supported step of target temperature."""
-        return 1.0  # Whole numbers only
+        # Setpoints are normally whole °C. A 1°F step can round back to the
+        # same °C value and get stuck, so step by 2°F (about 1°C).
+        if self.hass.config.units.temperature_unit == UnitOfTemperature.FAHRENHEIT:
+            return 2.0
+        return 1.0
     
     @property
     def native_temperature_unit(self):
-        """Return the unit of measurement."""
-        return self.hass.config.units.temperature_unit
+        """Return the unit the heat pump reports, Home Assistant converts it."""
+        return UnitOfTemperature.CELSIUS
+
+    def _to_system_unit(self, value):
+        """Convert a °C value to the unit system Home Assistant is set to."""
+        unit = self.hass.config.units.temperature_unit
+        if value is None or unit == UnitOfTemperature.CELSIUS:
+            return value
+        return round(
+            TemperatureConverter.convert(value, UnitOfTemperature.CELSIUS, unit), 1
+        )
     
     @property
     def native_current_temperature(self):
@@ -214,9 +229,12 @@ class MideaWaterHeater(CoordinatorEntity, WaterHeaterEntity, RestoreEntity):
         current_mode = self.current_operation
         attributes["temperature_limits"] = {
             "current_mode": current_mode,
-            "min_temp": self.min_temp,
-            "max_temp": self.max_temp,
-            "all_modes": self._mode_limits
+            "min_temp": self._to_system_unit(self.min_temp),
+            "max_temp": self._to_system_unit(self.max_temp),
+            "all_modes": {
+                mode: {key: self._to_system_unit(value) for key, value in limits.items()}
+                for mode, limits in self._mode_limits.items()
+            },
         }
         
         # Add additional sensor temperatures if enabled
@@ -232,8 +250,10 @@ class MideaWaterHeater(CoordinatorEntity, WaterHeaterEntity, RestoreEntity):
             for sensor_name in sensor_names:
                 if sensor_name in self.coordinator.data:
                     # Add temperature unit to the attribute name for clarity
-                    attr_name = f"{sensor_name}_{self.native_temperature_unit}"
-                    attributes[attr_name] = self.coordinator.data[sensor_name]
+                    attr_name = f"{sensor_name}_{self.hass.config.units.temperature_unit}"
+                    attributes[attr_name] = self._to_system_unit(
+                        self.coordinator.data[sensor_name]
+                    )
                     
         return attributes
 
@@ -245,7 +265,17 @@ class MideaWaterHeater(CoordinatorEntity, WaterHeaterEntity, RestoreEntity):
         old_state = await self.async_get_last_state()
         if old_state is not None:
             if old_state.attributes.get(ATTR_TEMPERATURE) is not None:
-                self._target_temperature = float(old_state.attributes.get(ATTR_TEMPERATURE))
+                # State attributes are stored in the system unit, not °C
+                restored = TemperatureConverter.convert(
+                    float(old_state.attributes.get(ATTR_TEMPERATURE)),
+                    self.hass.config.units.temperature_unit,
+                    UnitOfTemperature.CELSIUS,
+                )
+                # Skip implausible values, such as °C stored as °F by older versions
+                lowest = min(limits["min"] for limits in self._mode_limits.values())
+                highest = max(limits["max"] for limits in self._mode_limits.values())
+                if lowest <= restored <= highest:
+                    self._target_temperature = restored
 
     async def async_set_temperature(self, **kwargs):
         """Set new target temperature."""

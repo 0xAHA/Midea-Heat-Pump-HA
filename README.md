@@ -3,7 +3,7 @@
 *Transform your Midea/OEM heat pump hot water system into a smart, Home Assistant-controlled water heater entity!*
 
 ![HACS Badge](https://img.shields.io/badge/HACS-Custom-orange.svg)
-![Version](https://img.shields.io/badge/Version-0.3.0b1-orange.svg)
+![Version](https://img.shields.io/badge/Version-0.3.0-orange.svg)
 [![GitHub Issues](https://img.shields.io/github/issues/0xAHA/Midea-Heat-Pump-HA.svg)](https://github.com/0xAHA/Midea-Heat-Pump-HA/issues)
 
 Help keep this integration alive! Your support is much appreciated :)
@@ -136,7 +136,7 @@ If choosing manual setup or your model isn't in the profiles:
    - Target Temperature Register (default: 2)
    - Individual scaling options for each
 
-4. **Step 4: Temperature Limits by Mode**
+4. **Step 4: Temperature Limits by Mode** (always entered in °C, even if Home Assistant is set to °F)
    - Eco Mode: 60-65°C (default)
    - Performance Mode: 60-70°C (default)
    - Electric Mode: 60-70°C (default)

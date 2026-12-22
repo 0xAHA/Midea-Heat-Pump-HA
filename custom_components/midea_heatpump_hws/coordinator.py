@@ -361,12 +361,12 @@ class MideaModbusCoordinator(DataUpdateCoordinator):
                         # Check if target temp uses scaling
                         if self.target_temp_scale != 1.0 or self.target_temp_offset != 0.0:
                             # Reverse the scaling when writing back
-                            raw_value = int((params - self.target_temp_offset) / self.target_temp_scale)
+                            raw_value = round((params - self.target_temp_offset) / self.target_temp_scale)
                             _LOGGER.info("Writing target temp with scaling: %s°C -> raw value %d (scale=%s, offset=%s)", 
                                         params, raw_value, self.target_temp_scale, self.target_temp_offset)
                         else:
                             # No scaling - write the value directly
-                            raw_value = int(params)
+                            raw_value = round(params)
                             _LOGGER.info("Writing target temp without scaling: %s°C -> raw value %d", params, raw_value)
                         
                         # Validate the value is within reasonable bounds
